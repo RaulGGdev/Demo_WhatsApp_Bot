@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Café La Brújula - Demo de asistente de WhatsApp</title>
+    <meta name="description" content="Demo de un asistente de WhatsApp con IA que responde preguntas frecuentes y pasa la conversación a una persona." />
+    <link rel="stylesheet" href="/css/app.css" />
+  </head>
+  <body>
+    <div class="layout">
+      <main class="chat">
+        <header class="chat-header">
+          <div class="avatar" aria-hidden="true">B</div>
+          <div class="who">
+            <strong>Café La Brújula</strong>
+            <span class="presence">en línea</span>
+          </div>
+          <button id="toggle-panel" class="ghost" type="button" aria-expanded="false" aria-controls="panel">Cómo funciona</button>
+        </header>
+        <p class="demo-banner">Demo con datos ficticios</p>
+        <p id="human-note" class="human-note" hidden>Una persona del equipo continuará esta conversación.</p>
+        <ol id="messages" class="messages" aria-live="polite"></ol>
+        <p id="typing" class="typing" hidden>escribiendo…</p>
+        <p id="notice" class="notice" role="alert" hidden></p>
+        <div id="suggestions" class="suggestions"></div>
+        <form id="composer" class="composer" autocomplete="off">
+          <input id="input" type="text" maxlength="500" placeholder="Escribe un mensaje" aria-label="Mensaje" required />
+          <button id="send" type="submit" aria-label="Enviar">Enviar</button>
+        </form>
+      </main>
+
+      <aside id="panel" class="panel" hidden>
+        <h2>Cómo funciona</h2>
+        <p>
+          El asistente responde solo con las preguntas frecuentes del negocio. Si no sabe la respuesta, hay una queja, una reserva o
+          el cliente pide hablar con alguien, avisa y pasa la conversación a una persona. Desde ese momento el bot se calla.
+        </p>
+        <h3>Detrás de cada respuesta</h3>
+        <ol id="trace" class="trace"></ol>
+        <p id="trace-empty" class="muted">Escribe un mensaje para ver aquí qué entradas de la FAQ usa el asistente.</p>
+      </aside>
+    </div>
+    <script type="module" src="/js/chat.js"></script>
+  </body>
+</html>

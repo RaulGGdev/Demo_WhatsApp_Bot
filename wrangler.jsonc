@@ -1,0 +1,49 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "whatsapp-faq-bot",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  // The chat page, the admin page and their assets are static. Only the API and the
+  // webhook run the Worker code. Security headers for the static pages live in public/_headers.
+  "assets": {
+    "directory": "./public",
+    "run_worker_first": ["/api/*", "/webhooks/*"]
+  },
+  "vars": {
+    // Workers AI model. It must support `response_format: json_schema`.
+    "AI_MODEL": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+    // Graph API version used to send WhatsApp messages.
+    "GRAPH_API_VERSION": "v26.0"
+  },
+  "ai": { "binding": "AI" },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "whatsapp-faq-bot",
+      // Placeholder. Replace it with the id printed by: npx wrangler d1 create whatsapp-faq-bot
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // Per-IP limit on chat posts and failed admin logins (approximate, per Cloudflare location).
+  "ratelimits": [
+    {
+      "name": "RATE_LIMITER",
+      "namespace_id": "1001",
+      "simple": { "limit": 20, "period": 60 }
+    }
+  ],
+  // Secrets are never stored here. Set them with `npx wrangler secret put <NAME>`.
+  // For local dev copy .dev.vars.example to .dev.vars (gitignored).
+  //
+  //   ADMIN_TOKEN               long random string for /admin. Without it the admin API answers 503.
+  //   WHATSAPP_VERIFY_TOKEN     optional, only for a real WhatsApp number (webhook handshake)
+  //   WHATSAPP_APP_SECRET       optional, Meta app secret (verifies webhook signatures)
+  //   WHATSAPP_ACCESS_TOKEN     optional, permanent system-user token (sends messages)
+  //   WHATSAPP_PHONE_NUMBER_ID  optional, id of the business phone number
+  //
+  // `secrets.required` is deliberately not used: it makes `wrangler deploy` fail when a
+  // listed secret is missing, and the WhatsApp ones must stay optional for the web-only demo.
+  "observability": { "enabled": true }
+}

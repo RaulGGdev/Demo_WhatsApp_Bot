@@ -1,0 +1,9 @@
+# Copy to .dev.vars for local development. Never commit real values.
+# Required to use /admin:
+ADMIN_TOKEN=change-me-to-a-long-random-string
+
+# Optional: only needed to connect a real WhatsApp number.
+# WHATSAPP_VERIFY_TOKEN=
+# WHATSAPP_APP_SECRET=
+# WHATSAPP_ACCESS_TOKEN=
+# WHATSAPP_PHONE_NUMBER_ID=
