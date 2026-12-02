@@ -1,14 +1,10 @@
 import { z } from "zod";
+import { DEFAULT_LANG, LANGS, texts, type Lang } from "../i18n.js";
 import { HANDOFF_REASONS, type BotDecision } from "./types.js";
 
-export const FALLBACK_REPLY = "Ahora mismo no puedo responderte con seguridad.";
-
-/** Appended to every reply that hands the conversation to a person, so the wording never depends on the model. */
-export const HANDOFF_NOTICE = "Te paso con una persona del equipo: te contestará por aquí en cuanto pueda.";
-
 /** Used on provider errors and on output that does not match the contract. */
-export function fallbackDecision(): BotDecision {
-  return { reply: FALLBACK_REPLY, faqIds: [], handoff: true, handoffReason: "no_answer" };
+export function fallbackDecision(lang: Lang = DEFAULT_LANG): BotDecision {
+  return { reply: texts(lang).fallbackReply, faqIds: [], handoff: true, handoffReason: "no_answer", language: lang };
 }
 
 const rawDecisionSchema = z.object({
@@ -16,6 +12,8 @@ const rawDecisionSchema = z.object({
   faq_ids: z.array(z.int()).max(10).default([]),
   handoff: z.boolean(),
   handoff_reason: z.enum(HANDOFF_REASONS).nullish(),
+  // Only picks the language of the fixed handoff notice, so a bad value is ignored instead of rejecting the reply.
+  language: z.enum(LANGS).nullish().catch(undefined),
 });
 
 /** Parses whatever the model returned (object or JSON text, possibly fenced). Returns null when unusable. */
@@ -24,13 +22,14 @@ export function parseDecision(raw: unknown, knownFaqIds: ReadonlySet<number>): B
   const parsed = rawDecisionSchema.safeParse(candidate);
   if (!parsed.success) return null;
 
-  const { reply, faq_ids, handoff, handoff_reason } = parsed.data;
+  const { reply, faq_ids, handoff, handoff_reason, language } = parsed.data;
   const decision: BotDecision = {
     reply,
     // Ids the model invented are dropped rather than trusted.
     faqIds: [...new Set(faq_ids)].filter((id) => knownFaqIds.has(id)),
     handoff,
   };
+  if (language) decision.language = language;
   if (handoff) decision.handoffReason = handoff_reason ?? "no_answer";
   return decision;
 }

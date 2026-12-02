@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { FALLBACK_REPLY, parseDecision } from "../src/engine/decision.js";
+import { parseDecision } from "../src/engine/decision.js";
+import { texts } from "../src/i18n.js";
 import type { AnswerInput } from "../src/engine/types.js";
 import { WorkersAiEngine, type AiRunner } from "../src/engine/workersAi.js";
 
@@ -85,7 +86,26 @@ describe("WorkersAiEngine", () => {
 
   it("falls back to a safe handoff when the output is invalid", async () => {
     const decision = await engineWith(async () => ({ response: "esto no es json" })).answer(input);
-    expect(decision).toEqual({ reply: FALLBACK_REPLY, faqIds: [], handoff: true, handoffReason: "no_answer" });
+    expect(decision).toEqual({
+      reply: texts("es").fallbackReply,
+      faqIds: [],
+      handoff: true,
+      handoffReason: "no_answer",
+      language: "es",
+    });
+  });
+
+  it("localizes the fallback with the UI language", async () => {
+    const decision = await engineWith(async () => ({ response: "esto no es json" })).answer({ ...input, lang: "en" });
+    expect(decision).toMatchObject({ reply: texts("en").fallbackReply, language: "en", handoff: true });
+  });
+
+  it("keeps the language the model reports and ignores invalid values", () => {
+    const known = new Set([1, 2]);
+    const base = { reply: "Hi", faq_ids: [], handoff: false };
+    expect(parseDecision({ ...base, language: "en" }, known)?.language).toBe("en");
+    expect(parseDecision({ ...base, language: "fr" }, known)).toMatchObject({ reply: "Hi" });
+    expect(parseDecision({ ...base, language: "fr" }, known)?.language).toBeUndefined();
   });
 
   it("falls back to a safe handoff when the AI call throws", async () => {
@@ -93,7 +113,7 @@ describe("WorkersAiEngine", () => {
     const decision = await engineWith(async () => {
       throw new Error("AiError: capacity temporarily exceeded");
     }).answer(input);
-    expect(decision).toMatchObject({ handoff: true, handoffReason: "no_answer", reply: FALLBACK_REPLY });
+    expect(decision).toMatchObject({ handoff: true, handoffReason: "no_answer", reply: texts("es").fallbackReply });
     expect(error).toHaveBeenCalledOnce();
     error.mockRestore();
   });

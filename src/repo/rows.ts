@@ -5,6 +5,7 @@ import type { Conversation, ConversationSummary, Faq, Message } from "./types.js
 export interface FaqRow {
   id: number;
   question: string;
+  question_en: string | null;
   answer: string;
   tags: string;
   updated_at: string;
@@ -40,6 +41,7 @@ export interface MessageRow {
 export const toFaq = (r: FaqRow): Faq => ({
   id: r.id,
   question: r.question,
+  questionEn: r.question_en,
   answer: r.answer,
   tags: r.tags,
   updatedAt: r.updated_at,

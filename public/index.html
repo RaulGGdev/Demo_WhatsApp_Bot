@@ -3,8 +3,12 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Café La Brújula - Demo de asistente de WhatsApp</title>
-    <meta name="description" content="Demo de un asistente de WhatsApp con IA que responde preguntas frecuentes y pasa la conversación a una persona." />
+    <title data-i18n="chatTitle">Café La Brújula - Demo de asistente de WhatsApp</title>
+    <meta
+      name="description"
+      content="Demo de un asistente de WhatsApp con IA que responde preguntas frecuentes y pasa la conversación a una persona."
+      data-i18n-content="chatDescription"
+    />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="stylesheet" href="/css/app.css" />
   </head>
@@ -15,34 +19,35 @@
           <div class="avatar" aria-hidden="true">B</div>
           <div class="who">
             <strong>Café La Brújula</strong>
-            <span id="presence" class="presence">en línea</span>
+            <span id="presence" class="presence" data-i18n="presenceBot">en línea</span>
           </div>
-          <button id="toggle-panel" class="ghost" type="button" aria-expanded="false" aria-controls="panel">Cómo funciona</button>
+          <div id="lang-slot"></div>
+          <button id="toggle-panel" class="ghost" type="button" aria-expanded="false" aria-controls="panel" data-i18n="howItWorks">Cómo funciona</button>
         </header>
-        <p class="demo-banner">Demo con datos ficticios</p>
+        <p class="demo-banner" data-i18n="banner">Demo con datos ficticios</p>
         <ol id="messages" class="messages" aria-live="polite"></ol>
-        <p id="typing" class="typing" hidden>escribiendo…</p>
+        <p id="typing" class="typing" data-i18n="typing" hidden>escribiendo…</p>
         <p id="notice" class="notice" role="alert" hidden></p>
         <div id="suggestions" class="suggestions"></div>
-        <p class="hint">Prueba también: una queja, una alergia o pedir hablar con alguien.</p>
+        <p class="hint" data-i18n="hint">Prueba también: una queja, una alergia o pedir hablar con alguien.</p>
         <form id="composer" class="composer" autocomplete="off">
-          <input id="input" type="text" maxlength="500" placeholder="Escribe un mensaje" aria-label="Mensaje" required />
-          <button id="send" type="submit" aria-label="Enviar">Enviar</button>
+          <input id="input" type="text" maxlength="500" placeholder="Escribe un mensaje" aria-label="Mensaje" data-i18n-placeholder="inputPlaceholder" data-i18n-aria-label="inputLabel" required />
+          <button id="send" type="submit" aria-label="Enviar" data-i18n="send" data-i18n-aria-label="send">Enviar</button>
         </form>
       </main>
 
       <div id="backdrop" class="backdrop" hidden></div>
-      <aside id="panel" class="panel" aria-label="Cómo funciona">
+      <aside id="panel" class="panel" aria-label="Cómo funciona" data-i18n-aria-label="howItWorks">
         <div class="panel-head">
-          <h2>Cómo funciona</h2>
-          <button id="close-panel" class="close" type="button" aria-label="Cerrar">×</button>
+          <h2 data-i18n="howItWorks">Cómo funciona</h2>
+          <button id="close-panel" class="close" type="button" aria-label="Cerrar" data-i18n-aria-label="close">×</button>
         </div>
-        <p>
+        <p data-i18n="panelIntro">
           El asistente responde solo con las preguntas frecuentes del negocio. Si no sabe la respuesta, hay una queja, una reserva o
           el cliente pide hablar con alguien, avisa y pasa la conversación a una persona. Desde ese momento el bot se calla.
         </p>
-        <h3>Detrás de cada respuesta</h3>
-        <p id="trace-empty" class="muted">
+        <h3 data-i18n="traceHeading">Detrás de cada respuesta</h3>
+        <p id="trace-empty" class="muted" data-i18n="traceEmpty">
           Pregunta algo en el chat (por ejemplo el horario o si hay opciones sin gluten) y aquí verás qué entradas de la FAQ usa el
           asistente y cuándo pasa la conversación a una persona.
         </p>

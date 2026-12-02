@@ -4,13 +4,13 @@ import {
   checkVerification,
   parseWebhook,
   sendWhatsAppText,
-  UNSUPPORTED_MEDIA_REPLY,
   verifySignature,
   whatsAppSenderConfig,
   WhatsAppSendError,
   type IncomingMessage,
   type WhatsAppSenderConfig,
 } from "../channels/whatsapp.js";
+import { DEFAULT_LANG, texts } from "../i18n.js";
 import { logError } from "../log.js";
 import { sha256Hex, withinRateLimit } from "../security.js";
 import { processUserMessage } from "../services/chat.js";
@@ -87,7 +87,7 @@ async function handleMessage(c: Context<AppContext>, sender: WhatsAppSenderConfi
   if (!(await withinRateLimit(c, `wa:${externalId}`))) return;
 
   if (message.text === null) {
-    await sendWhatsAppText(sender, message.from, UNSUPPORTED_MEDIA_REPLY, fetchFn);
+    await sendWhatsAppText(sender, message.from, texts(DEFAULT_LANG).unsupportedMedia, fetchFn);
     return;
   }
   const text = message.text.trim().slice(0, MAX_TEXT_LENGTH);

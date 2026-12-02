@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { HANDOFF_NOTICE } from "../src/engine/decision.js";
+import type { BotDecision } from "../src/engine/types.js";
+import { texts } from "../src/i18n.js";
 import { createHarness, jsonPost, openSession, type Harness } from "./helpers.js";
 
-const send = (h: Harness, cookie: string, text: unknown) => {
-  const [path, init] = jsonPost("/api/chat/messages", { text }, { Cookie: cookie });
+const send = (h: Harness, cookie: string, text: unknown, lang?: unknown) => {
+  const [path, init] = jsonPost("/api/chat/messages", { text, ...(lang === undefined ? {} : { lang }) }, { Cookie: cookie });
   return h.request(path, init);
 };
 
@@ -54,7 +55,7 @@ describe("web chat messages", () => {
     expect(res.status).toBe(200);
     expect(body.status).toBe("bot");
     expect(body.botMessage.role).toBe("bot");
-    expect(body.botMessage.faqs).toEqual([{ id: 1, question: "¿Cuál es el horario?" }]);
+    expect(body.botMessage.faqs).toEqual([{ id: 1, question: "¿Cuál es el horario?", questionEn: "What are your opening hours?" }]);
   });
 
   it("passes at most the last 6 messages as history, without the current question", async () => {
@@ -84,7 +85,7 @@ describe("web chat messages", () => {
     };
     expect(first.status).toBe("human");
     expect(first.botMessage.handoffReason).toBe("reservation");
-    expect(first.botMessage.text).toBe(`Te paso con una persona del equipo.\n\n${HANDOFF_NOTICE}`);
+    expect(first.botMessage.text).toBe(`Te paso con una persona del equipo.\n\n${texts("es").handoffNotice}`);
 
     const second = (await (await send(h, cookie, "¿Seguís ahí?")).json()) as { botMessage: unknown; status: string };
     expect(second.botMessage).toBeNull();
@@ -93,6 +94,53 @@ describe("web chat messages", () => {
 
     const [conversation] = await h.repo.conversations.list();
     expect(conversation).toMatchObject({ status: "human", handoffReason: "reservation" });
+  });
+
+  it("localizes the fixed handoff notice with the UI language and defaults to Spanish", async () => {
+    const h = createHarness();
+    const handoff: BotDecision = { reply: "Reservation request.", faqIds: [], handoff: true, handoffReason: "reservation" };
+    const cookie = await openSession(h);
+    h.engine.enqueue(handoff);
+    const english = (await (await send(h, cookie, "Book a table", "en")).json()) as { botMessage: { text: string } };
+    expect(english.botMessage.text).toBe(`Reservation request.\n\n${texts("en").handoffNotice}`);
+    expect(h.engine.calls[0]?.lang).toBe("en");
+
+    const other = createHarness();
+    const otherCookie = await openSession(other);
+    other.engine.enqueue(handoff);
+    const spanish = (await (await send(other, otherCookie, "Reservar")).json()) as { botMessage: { text: string } };
+    expect(spanish.botMessage.text).toContain(texts("es").handoffNotice);
+    expect(other.engine.calls[0]?.lang).toBe("es");
+  });
+
+  it("validates the lang field", async () => {
+    const h = createHarness();
+    const cookie = await openSession(h);
+    for (const lang of ["fr", "EN", 1, null, ""]) {
+      const res = await send(h, cookie, "hola", lang);
+      expect(res.status).toBe(400);
+      expect(((await res.json()) as { error: string }).error).toBe("invalid_lang");
+    }
+    expect(h.engine.calls).toHaveLength(0);
+    expect((await send(h, cookie, "hello", "en")).status).toBe(200);
+  });
+
+  it("answers errors in the UI language", async () => {
+    const h = createHarness();
+    const cookie = await openSession(h);
+    const invalid = (await (await send(h, cookie, "", "en")).json()) as { message: string };
+    expect(invalid.message).toBe(texts("en").invalidText(500));
+
+    const noSession = await send(h, "", "hi", "en");
+    expect(noSession.status).toBe(401);
+    expect(((await noSession.json()) as { message: string }).message).toBe(texts("en").noSession);
+
+    const poll = await h.request("/api/chat/messages?after=abc&lang=en", { headers: { Cookie: cookie } });
+    expect(((await poll.json()) as { message: string }).message).toBe(texts("en").invalidAfter);
+
+    const limited = createHarness({ allowRequests: () => false });
+    const res = await limited.request("/api/chat/session?lang=en", { method: "POST" });
+    expect(((await res.json()) as { message: string }).message).toBe(texts("en").rateLimited);
   });
 
   it("rejects empty, whitespace-only, too long and malformed bodies", async () => {

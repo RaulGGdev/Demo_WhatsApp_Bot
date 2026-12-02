@@ -16,14 +16,6 @@ export function h(tag, props = {}, ...children) {
   return node;
 }
 
-export function formatTime(iso) {
-  return new Date(iso).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+export function formatTime(iso, locale) {
+  return new Date(iso).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
 }
-
-export const HANDOFF_LABELS = {
-  no_answer: "sin respuesta en la FAQ",
-  complaint: "queja",
-  reservation: "reserva",
-  user_request: "pide hablar con alguien",
-  sensitive: "tema delicado (alergias)",
-};

@@ -1,8 +1,9 @@
-import { formatTime, h, HANDOFF_LABELS } from "./dom.js";
+import { formatTime, h } from "./dom.js";
+import { createLangToggle, faqQuestion, getLang, handoffLabel, initLang, locale, t } from "./i18n.js";
 
 const POLL_BOT_MS = 20000;
 const POLL_HUMAN_MS = 4000;
-const SUGGESTIONS = ["¿A qué hora abrís?", "¿Tenéis opciones sin gluten?", "¿Hay wifi?", "Quiero reservar una mesa"];
+const SUGGESTION_KEYS = ["suggestion1", "suggestion2", "suggestion3", "suggestion4"];
 
 const els = {
   messages: document.getElementById("messages"),
@@ -21,6 +22,10 @@ const els = {
   traceEmpty: document.getElementById("trace-empty"),
 };
 
+initLang();
+
+// Every message received so far, kept so the page can be redrawn when the language changes.
+const views = [];
 const seen = new Set();
 let lastId = 0;
 let status = "bot";
@@ -28,14 +33,19 @@ let busy = false;
 let lastUserText = "";
 
 async function api(path, options = {}) {
-  const res = await fetch(path, {
+  const res = await fetch(withLang(path), {
     ...options,
     headers: { "Content-Type": "application/json" },
     credentials: "same-origin",
   });
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(body.message || "No se pudo completar la acción. Inténtalo de nuevo.");
+  if (!res.ok) throw new Error(body.message || t("errGeneric"));
   return body;
+}
+
+// The server localizes its error messages from this query parameter (POSTs also send it in the body).
+function withLang(path) {
+  return `${path}${path.includes("?") ? "&" : "?"}lang=${getLang()}`;
 }
 
 function showNotice(text) {
@@ -45,27 +55,31 @@ function showNotice(text) {
 
 function setStatus(next) {
   status = next;
-  els.presence.textContent = next === "human" ? "te atiende una persona" : "en línea";
+  els.presence.textContent = t(next === "human" ? "presenceHuman" : "presenceBot");
 }
 
 function addMessage(view) {
   if (seen.has(view.id)) return;
   seen.add(view.id);
   lastId = Math.max(lastId, view.id);
+  views.push(view);
+  renderMessage(view);
+}
 
+function renderMessage(view) {
   const outgoing = view.role === "user";
-  const meta = h("span", { class: "meta" }, formatTime(view.createdAt), outgoing ? h("span", { class: "ticks", text: " ✓✓" }) : null);
+  const meta = h("span", { class: "meta" }, formatTime(view.createdAt, locale()), outgoing ? h("span", { class: "ticks", text: " ✓✓" }) : null);
   els.messages.append(
     h(
       "li",
       { class: `bubble ${outgoing ? "out" : "in"}` },
-      view.role === "agent" ? h("span", { class: "agent-label", text: "Equipo" }) : null,
+      view.role === "agent" ? h("span", { class: "agent-label", text: t("staff") }) : null,
       h("span", { class: "text", text: view.text }),
       meta,
     ),
   );
   if (view.role === "bot" && view.handoffReason) {
-    els.messages.append(h("li", { class: "system-bubble", text: "Conversación pasada a una persona del equipo" }));
+    els.messages.append(h("li", { class: "system-bubble", text: t("systemHandoff") }));
   }
   els.messages.scrollTop = els.messages.scrollHeight;
   if (outgoing) lastUserText = view.text;
@@ -77,13 +91,12 @@ function truncate(text, max = 70) {
 }
 
 function traceBadge(view) {
-  if (view.role === "agent") return h("span", { class: "badge neutral", text: "Respondió una persona" });
+  if (view.role === "agent") return h("span", { class: "badge neutral", text: t("badgeAgent") });
   if (view.handoffReason) {
-    const reason = HANDOFF_LABELS[view.handoffReason] ?? view.handoffReason;
-    return h("span", { class: "badge amber", text: `Pasado a una persona: ${reason}` });
+    return h("span", { class: "badge amber", text: t("badgeHandoff", { reason: handoffLabel(view.handoffReason) }) });
   }
-  if (view.faqs.length > 0) return h("span", { class: "badge green", text: "Respondido con la FAQ" });
-  return h("span", { class: "badge neutral", text: "Respondido sin usar la FAQ" });
+  if (view.faqs.length > 0) return h("span", { class: "badge green", text: t("badgeFaq") });
+  return h("span", { class: "badge neutral", text: t("badgeNoFaq") });
 }
 
 // One card per reply, newest first.
@@ -95,7 +108,7 @@ function addTrace(view, question) {
       { class: "trace-card" },
       question ? h("p", { class: "trace-question", text: `«${truncate(question)}»` }) : null,
       traceBadge(view),
-      view.faqs.length > 0 ? h("ul", { class: "faq-chips" }, view.faqs.map((faq) => h("li", { text: faq.question }))) : null,
+      view.faqs.length > 0 ? h("ul", { class: "faq-chips" }, view.faqs.map((faq) => h("li", { text: faqQuestion(faq) }))) : null,
     ),
   );
 }
@@ -113,7 +126,7 @@ async function sendText(text) {
   setBusy(true);
   els.suggestions.hidden = true;
   try {
-    const body = await api("/api/chat/messages", { method: "POST", body: JSON.stringify({ text: clean }) });
+    const body = await api("/api/chat/messages", { method: "POST", body: JSON.stringify({ text: clean, lang: getLang() }) });
     els.input.value = "";
     addMessage(body.userMessage);
     if (body.botMessage) addMessage(body.botMessage);
@@ -139,10 +152,27 @@ async function poll() {
   setTimeout(poll, status === "human" ? POLL_HUMAN_MS : POLL_BOT_MS);
 }
 
+function renderSuggestions() {
+  els.suggestions.replaceChildren(
+    ...SUGGESTION_KEYS.map((key) => h("button", { type: "button", class: "chip", onclick: () => sendText(t(key)), text: t(key) })),
+  );
+}
+
+// Redraws everything that was built from translated text after a language switch.
+function onLanguageChange() {
+  renderSuggestions();
+  setStatus(status);
+  els.messages.replaceChildren();
+  els.trace.replaceChildren();
+  els.traceEmpty.hidden = false;
+  lastUserText = "";
+  views.forEach(renderMessage);
+  showNotice("");
+}
+
 async function start() {
-  for (const text of SUGGESTIONS) {
-    els.suggestions.append(h("button", { type: "button", class: "chip", onclick: () => sendText(text), text }));
-  }
+  renderSuggestions();
+  document.getElementById("lang-slot").replaceWith(createLangToggle(onLanguageChange));
   try {
     const session = await api("/api/chat/session", { method: "POST" });
     session.messages.forEach(addMessage);

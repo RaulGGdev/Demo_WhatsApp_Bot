@@ -6,7 +6,7 @@ export interface MessageView {
   text: string;
   createdAt: string;
   /** FAQ entries the bot used for this reply (the "behind the scenes" view). */
-  faqs: { id: number; question: string }[];
+  faqs: { id: number; question: string; questionEn: string | null }[];
   handoffReason: Message["handoffReason"];
 }
 
@@ -19,8 +19,8 @@ export async function toMessageViews(repo: Repo, messages: readonly Message[]): 
     text: m.text,
     createdAt: m.createdAt,
     faqs: m.faqIds.flatMap((id) => {
-      const question = questions.get(id);
-      return question === undefined ? [] : [{ id, question }];
+      const faq = questions.get(id);
+      return faq === undefined ? [] : [{ id, ...faq }];
     }),
     handoffReason: m.handoffReason,
   }));

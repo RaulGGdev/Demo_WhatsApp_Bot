@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { texts } from "../src/i18n.js";
 import { sendWhatsAppText, verifySignature, WhatsAppSendError } from "../src/channels/whatsapp.js";
 import {
   createHarness,
@@ -156,6 +157,18 @@ describe("message handling", () => {
     const [conversation] = await h.repo.conversations.list();
     expect(conversation).toMatchObject({ status: "human", handoffReason: "user_request" });
     expect(conversation?.lastText).toBe("¿Hola?");
+  });
+
+  it("follows the language reported by the model for the handoff notice", async () => {
+    const h = createHarness();
+    h.engine.enqueue({ reply: "Passing you on.", faqIds: [], handoff: true, handoffReason: "user_request", language: "en" });
+    await postWebhook(h, whatsappPayload([{ id: "wamid.en", text: "I want to talk to someone" }]));
+    expect(JSON.parse(String(h.fetchCalls[0]?.init.body)).text.body).toBe(`Passing you on.\n\n${texts("en").handoffNotice}`);
+
+    const spanish = createHarness();
+    spanish.engine.enqueue({ reply: "Un momento.", faqIds: [], handoff: true, handoffReason: "user_request" });
+    await postWebhook(spanish, whatsappPayload([{ id: "wamid.es", text: "Hola" }]));
+    expect(JSON.parse(String(spanish.fetchCalls[0]?.init.body)).text.body).toContain(texts("es").handoffNotice);
   });
 
   it("drops messages from a sender over the rate limit", async () => {

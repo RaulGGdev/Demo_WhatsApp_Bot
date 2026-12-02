@@ -156,7 +156,7 @@ describe("admin conversations", () => {
 });
 
 describe("admin FAQ CRUD", () => {
-  const valid = { question: "¿Tenéis cargadores?", answer: "Sí, en la barra.", tags: "cargador,enchufe" };
+  const valid = { question: "¿Tenéis cargadores?", questionEn: "Do you have chargers?", answer: "Sí, en la barra.", tags: "cargador,enchufe" };
 
   it("creates, lists, updates and deletes entries", async () => {
     const h = createHarness();
@@ -173,6 +173,26 @@ describe("admin FAQ CRUD", () => {
     const removed = await h.request(`/api/admin/faqs/${faq.id}`, { method: "DELETE", headers: adminHeaders });
     expect(removed.status).toBe(204);
     expect((await h.request(`/api/admin/faqs/${faq.id}`, { method: "DELETE", headers: adminHeaders })).status).toBe(404);
+  });
+
+  it("stores the optional English question and normalizes empty values to null", async () => {
+    const h = createHarness();
+    const created = (await (await h.request(...adminJson("/api/admin/faqs", valid))).json()) as { faq: { id: number; questionEn: string | null } };
+    expect(created.faq.questionEn).toBe("Do you have chargers?");
+
+    for (const questionEn of ["", "   ", null, undefined]) {
+      const res = await h.request(...adminJson(`/api/admin/faqs/${created.faq.id}`, { ...valid, questionEn }, "PUT"));
+      expect(((await res.json()) as { faq: { questionEn: string | null } }).faq.questionEn).toBeNull();
+    }
+    const tooLong = await h.request(...adminJson("/api/admin/faqs", { ...valid, questionEn: "q".repeat(201) }));
+    expect(tooLong.status).toBe(400);
+  });
+
+  it("seeds English questions for the sample entries (migration 0003)", async () => {
+    const h = createHarness();
+    const faqs = await h.repo.faqs.list();
+    expect(faqs).toHaveLength(19);
+    expect(faqs.every((f) => f.questionEn && f.questionEn !== f.question)).toBe(true);
   });
 
   it("validates lengths and types", async () => {

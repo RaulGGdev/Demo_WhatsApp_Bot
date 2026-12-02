@@ -6,9 +6,6 @@ const SEND_TIMEOUT_MS = 10_000;
 const GRAPH_VERSION_PATTERN = /^v\d+\.\d+$/;
 const PHONE_NUMBER_ID_PATTERN = /^\d{5,20}$/;
 
-export const UNSUPPORTED_MEDIA_REPLY =
-  "Por ahora solo puedo leer mensajes de texto. ¿Puedes escribirme tu consulta?";
-
 /** Verifies `X-Hub-Signature-256` (HMAC-SHA256 of the raw body, keyed with the Meta app secret). */
 export async function verifySignature(rawBody: string, header: string | undefined, appSecret: string): Promise<boolean> {
   const prefix = "sha256=";

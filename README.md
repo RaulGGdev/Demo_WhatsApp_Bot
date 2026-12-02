@@ -4,7 +4,7 @@ A WhatsApp-style assistant that answers a business's frequently asked questions 
 
 It runs on **Cloudflare Workers** (Workers AI, D1, static assets) in a single Worker, with no servers to manage and a free tier large enough for a demo or a small business.
 
-All data is fictional: "Café La Brújula", its address (Calle del Ejemplo 12), prices, opening hours and policies do not exist. The user-facing text (chat, admin panel, bot answers, sample FAQ) is in Spanish; code, comments and this README are in English.
+All data is fictional: "Café La Brújula", its address (Calle del Ejemplo 12), prices, opening hours and policies do not exist. The chat and the admin panel are bilingual (Spanish and English, see [Languages](#languages)); the sample FAQ is in Spanish. Code, comments and this README are in English.
 
 **Live demo:** https://whatsapp-faq-bot.raulggdev.workers.dev (web chat; the operator panel at `/admin` needs the admin token).
 
@@ -58,6 +58,15 @@ For every user message the engine receives the full FAQ list, the last 6 message
 **Why no vector database.** A café FAQ has 20 entries, a few thousand tokens, so the whole list goes into every prompt. That is simpler, cheaper and more accurate than retrieval, and the "behind the scenes" panel can show exact entries. The admin API caps the FAQ at 100 entries. Past that (hundreds of entries, long documents, or prompt cost starting to matter), switch to retrieval: embed entries with Workers AI, store them in Vectorize, and put only the top-k matches in the prompt. Only `src/engine/` and the FAQ lookup in `src/services/chat.ts` would change.
 
 The engine is behind the `AnswerEngine` interface, so another LLM provider is one small class. Tests use a scripted fake.
+
+## Languages
+
+The web chat and the admin panel are available in Spanish and English.
+
+- **Choosing the language**: `?lang=es` or `?lang=en` in the URL wins, then the choice saved by the ES | EN toggle (localStorage), then the browser language (Spanish and Catalan browsers get Spanish, anything else English). The toggle switches live, without reloading.
+- **UI strings** live in one module, `public/js/dictionary.js`, with the same keys in both languages (a test checks it). Add a language there and in `src/i18n.ts`.
+- **Bot replies**: the model answers in the language of the visitor's last message. The FAQ stays in Spanish and is translated on the fly. The fixed texts added by code (handoff notice, fallback reply, errors) follow the `lang` field (`es` or `en`, default `es`) that the chat API accepts in the POST body; on WhatsApp the handoff notice follows the `language` the model reports for its reply.
+- **FAQ questions in English**: each entry has an optional English question (`question_en`, migration `0003`, editable in `/admin`). It is what the "how it works" panel shows in English mode; without it the Spanish question is shown.
 
 ## Security notes
 
@@ -114,9 +123,9 @@ The Graph API version is the `GRAPH_API_VERSION` var in `wrangler.jsonc`. Only t
 
 ## Adapt it to another business
 
-1. Edit the FAQ in `/admin` (Preguntas frecuentes), or replace `migrations/0002_seed_faqs.sql` before the first migration.
-2. Change `BUSINESS_DESCRIPTION` in `src/engine/prompt.ts` and the names in `public/index.html`, `public/admin.html` and `public/js/chat.js` (suggested questions).
-3. Review the rules in `src/engine/prompt.ts` (handoff triggers, tone, language). The Spanish UI strings are plain text in `public/` and the route files.
+1. Edit the FAQ in `/admin` (FAQ tab), or replace `migrations/0002_seed_faqs.sql` and `0003_faq_question_en.sql` before the first migration.
+2. Change `BUSINESS_DESCRIPTION` in `src/engine/prompt.ts` and the names in `public/index.html`, `public/admin.html` and `public/js/dictionary.js` (suggested questions).
+3. Review the rules in `src/engine/prompt.ts` (handoff triggers, tone, language). UI strings are in `public/js/dictionary.js` and server texts in `src/i18n.ts`; the sample FAQ and its English questions are in the migrations.
 
 ## Cost
 

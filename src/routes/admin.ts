@@ -13,6 +13,8 @@ const MESSAGES_LIMIT = 500;
 
 const faqBody = z.object({
   question: z.string().trim().min(3).max(200),
+  // Optional English version; empty means "none".
+  questionEn: z.string().trim().max(200).nullish().transform((v) => (v ? v : null)),
   answer: z.string().trim().min(3).max(1000),
   tags: z.string().trim().max(200).default(""),
 });

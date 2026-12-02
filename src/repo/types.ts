@@ -7,6 +7,8 @@ export type MessageRole = "user" | "bot" | "agent";
 export interface Faq {
   id: number;
   question: string;
+  /** Optional English version of the question, shown when the UI is in English. */
+  questionEn: string | null;
   answer: string;
   tags: string;
   updatedAt: string;
@@ -14,9 +16,13 @@ export interface Faq {
 
 export interface FaqInput {
   question: string;
+  questionEn: string | null;
   answer: string;
   tags: string;
 }
+
+/** Both versions of a FAQ question. */
+export type FaqQuestions = Pick<Faq, "question" | "questionEn">;
 
 export interface Conversation {
   id: number;

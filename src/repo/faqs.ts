@@ -1,5 +1,5 @@
 import { toFaq, type FaqRow } from "./rows.js";
-import type { Faq, FaqInput } from "./types.js";
+import type { Faq, FaqInput, FaqQuestions } from "./types.js";
 
 export function faqRepo(db: D1Database) {
   const now = () => new Date().toISOString();
@@ -22,8 +22,8 @@ export function faqRepo(db: D1Database) {
 
     async create(input: FaqInput): Promise<Faq> {
       const row = await db
-        .prepare("INSERT INTO faqs (question, answer, tags, updated_at) VALUES (?, ?, ?, ?) RETURNING *")
-        .bind(input.question, input.answer, input.tags, now())
+        .prepare("INSERT INTO faqs (question, question_en, answer, tags, updated_at) VALUES (?, ?, ?, ?, ?) RETURNING *")
+        .bind(input.question, input.questionEn, input.answer, input.tags, now())
         .first<FaqRow>();
       if (!row) throw new Error("faq insert returned no row");
       return toFaq(row);
@@ -31,8 +31,8 @@ export function faqRepo(db: D1Database) {
 
     async update(id: number, input: FaqInput): Promise<Faq | null> {
       const row = await db
-        .prepare("UPDATE faqs SET question = ?, answer = ?, tags = ?, updated_at = ? WHERE id = ? RETURNING *")
-        .bind(input.question, input.answer, input.tags, now(), id)
+        .prepare("UPDATE faqs SET question = ?, question_en = ?, answer = ?, tags = ?, updated_at = ? WHERE id = ? RETURNING *")
+        .bind(input.question, input.questionEn, input.answer, input.tags, now(), id)
         .first<FaqRow>();
       return row ? toFaq(row) : null;
     },
@@ -43,15 +43,15 @@ export function faqRepo(db: D1Database) {
     },
 
     /** Questions for the given ids, used to show which entries a reply was based on. */
-    async questionsByIds(ids: readonly number[]): Promise<Map<number, string>> {
+    async questionsByIds(ids: readonly number[]): Promise<Map<number, FaqQuestions>> {
       const unique = [...new Set(ids)];
       if (unique.length === 0) return new Map();
       const placeholders = unique.map(() => "?").join(", ");
       const { results } = await db
-        .prepare(`SELECT id, question FROM faqs WHERE id IN (${placeholders})`)
+        .prepare(`SELECT id, question, question_en FROM faqs WHERE id IN (${placeholders})`)
         .bind(...unique)
-        .all<{ id: number; question: string }>();
-      return new Map(results.map((r) => [r.id, r.question]));
+        .all<{ id: number; question: string; question_en: string | null }>();
+      return new Map(results.map((r) => [r.id, { question: r.question, questionEn: r.question_en }]));
     },
   };
 }

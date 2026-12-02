@@ -26,10 +26,10 @@ export class WorkersAiEngine implements AnswerEngine {
       const decision = parseDecision(extractPayload(output), knownIds);
       if (decision) return decision;
       console.error(JSON.stringify({ level: "error", event: "invalid_model_output" }));
-      return fallbackDecision();
+      return fallbackDecision(input.lang);
     } catch (err) {
       logError("workers_ai_failed", err);
-      return fallbackDecision();
+      return fallbackDecision(input.lang);
     }
   }
 }

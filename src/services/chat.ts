@@ -1,5 +1,5 @@
 import { HISTORY_TURNS } from "../config.js";
-import { HANDOFF_NOTICE } from "../engine/decision.js";
+import { DEFAULT_LANG, texts, type Lang } from "../i18n.js";
 import type { AnswerEngine, HistoryTurn } from "../engine/types.js";
 import type { Conversation, Message, Repo } from "../repo/index.js";
 
@@ -13,11 +13,15 @@ export interface TurnResult {
 /**
  * One user turn, shared by every channel: store the message, ask the engine, store the reply,
  * and flip the conversation to human on handoff.
+ *
+ * `lang` is the UI language when the channel knows it (web). Without it (WhatsApp) the fixed handoff notice
+ * follows the language the model reports for its reply, defaulting to Spanish.
  */
 export async function processUserMessage(
   deps: { repo: Repo; engine: AnswerEngine },
   conversation: Conversation,
   text: string,
+  lang?: Lang,
 ): Promise<TurnResult> {
   const { repo, engine } = deps;
 
@@ -31,12 +35,12 @@ export async function processUserMessage(
   }
 
   const faqs = await repo.faqs.list();
-  const decision = await engine.answer({ faqs, history, userText: text });
+  const decision = await engine.answer({ faqs, history, userText: text, ...(lang ? { lang } : {}) });
 
   const botMessage = await repo.messages.add({
     conversationId: conversation.id,
     role: "bot",
-    text: decision.handoff ? `${decision.reply}\n\n${HANDOFF_NOTICE}` : decision.reply,
+    text: decision.handoff ? `${decision.reply}\n\n${texts(lang ?? decision.language ?? DEFAULT_LANG).handoffNotice}` : decision.reply,
     faqIds: decision.faqIds,
     ...(decision.handoff && decision.handoffReason ? { handoffReason: decision.handoffReason } : {}),
   });

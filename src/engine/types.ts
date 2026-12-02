@@ -1,3 +1,5 @@
+import type { Lang } from "../i18n.js";
+
 export const HANDOFF_REASONS = ["no_answer", "complaint", "reservation", "user_request", "sensitive"] as const;
 export type HandoffReason = (typeof HANDOFF_REASONS)[number];
 
@@ -17,6 +19,8 @@ export interface AnswerInput {
   /** Most recent turns, oldest first, excluding the message being answered. */
   history: readonly HistoryTurn[];
   userText: string;
+  /** UI language of the channel when it is known (web chat). Only used for fixed fallback texts. */
+  lang?: Lang;
 }
 
 export interface BotDecision {
@@ -24,6 +28,8 @@ export interface BotDecision {
   faqIds: number[];
   handoff: boolean;
   handoffReason?: HandoffReason;
+  /** Language the model wrote the reply in, when it said so. */
+  language?: Lang;
 }
 
 /** The provider boundary: swap Workers AI for any other LLM (or a fake in tests) by implementing this. */

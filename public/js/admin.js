@@ -1,13 +1,25 @@
-import { formatTime, h, HANDOFF_LABELS } from "./dom.js";
+import { formatTime, h } from "./dom.js";
+import { createLangToggle, faqQuestion, handoffLabel, initLang, locale, t } from "./i18n.js";
 
 const TOKEN_KEY = "admin-token";
 const LIST_REFRESH_MS = 5000;
 const root = document.getElementById("app");
 
+initLang();
+
 const state = { view: "conversations", filter: "all", selectedId: null, editingFaq: null };
 let timer = null;
+// Dictionary key of the message shown on the login screen, kept so it can be translated again.
+let loginErrorKey = "";
 
+/** `message` is a dictionary key, translated when it is shown. */
 class AuthError extends Error {}
+
+// Redraws the whole panel in the new language (the token stays in sessionStorage).
+function rerender() {
+  if (sessionStorage.getItem(TOKEN_KEY)) renderApp();
+  else renderLogin(loginErrorKey);
+}
 
 async function api(path, options = {}) {
   const token = sessionStorage.getItem(TOKEN_KEY);
@@ -15,15 +27,16 @@ async function api(path, options = {}) {
     ...options,
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
   });
-  if (res.status === 401 || res.status === 503) throw new AuthError(res.status === 503 ? "El panel está desactivado en este servidor." : "Token no válido.");
+  if (res.status === 401 || res.status === 503) throw new AuthError(res.status === 503 ? "errDisabled" : "errInvalidToken");
   if (res.status === 204) return null;
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(body.issues ? body.issues.join(" | ") : `Error ${res.status}`);
+  if (!res.ok) throw new Error(body.issues ? body.issues.join(" | ") : t("errStatus", { status: res.status }));
   return body;
 }
 
-function renderLogin(error = "") {
+function renderLogin(errorKey = "") {
   clearTimeout(timer);
+  loginErrorKey = errorKey;
   const input = h("input", { type: "password", id: "token", autocomplete: "off", required: true });
   const form = h(
     "form",
@@ -35,19 +48,20 @@ function renderLogin(error = "") {
         await renderApp();
       },
     },
-    h("h1", { text: "Panel del equipo" }),
-    h("label", { for: "token", text: "Token de administración" }),
+    h("h1", { text: t("loginHeading") }),
+    h("label", { for: "token", text: t("tokenLabel") }),
     input,
-    error ? h("p", { class: "error", text: error }) : null,
-    h("button", { class: "btn", type: "submit", text: "Entrar" }),
+    errorKey ? h("p", { class: "error", text: t(errorKey) }) : null,
+    h("button", { class: "btn", type: "submit", text: t("enter") }),
+    createLangToggle(rerender),
   );
   root.replaceChildren(form);
   input.focus();
 }
 
-function logout(message) {
+function logout(errorKey) {
   sessionStorage.removeItem(TOKEN_KEY);
-  renderLogin(message);
+  renderLogin(errorKey);
 }
 
 async function renderApp() {
@@ -72,10 +86,11 @@ async function renderApp() {
         h(
           "header",
           { class: "admin-bar" },
-          h("h1", { text: "Café La Brújula - Equipo" }),
-          tab("conversations", "Conversaciones"),
-          tab("faqs", "Preguntas frecuentes"),
-          h("button", { class: "tab", type: "button", onclick: () => logout(""), text: "Salir" }),
+          h("h1", { text: t("adminHeading") }),
+          tab("conversations", t("tabConversations")),
+          tab("faqs", t("tabFaqs")),
+          createLangToggle(rerender),
+          h("button", { class: "tab", type: "button", onclick: () => logout(""), text: t("logout") }),
         ),
         main,
       ),
@@ -90,7 +105,7 @@ async function renderApp() {
 // ----- Conversations -----
 
 async function renderConversations(main) {
-  const list = h("nav", { class: "conv-list", "aria-label": "Conversaciones" });
+  const list = h("nav", { class: "conv-list", "aria-label": t("tabConversations") });
   const detail = h("section", { class: "detail" });
   main.append(list, detail);
   await refreshConversations(list, detail);
@@ -114,8 +129,8 @@ async function refreshConversations(list, detail) {
         text: label,
       });
     list.replaceChildren(
-      h("div", { class: "filters" }, filterButton("all", "Todas"), filterButton("human", "Esperando persona")),
-      conversations.length === 0 ? h("p", { class: "muted", text: "Sin conversaciones." }) : null,
+      h("div", { class: "filters" }, filterButton("all", t("filterAll")), filterButton("human", t("filterWaiting"))),
+      conversations.length === 0 ? h("p", { class: "muted", text: t("noConversations") }) : null,
       ...conversations.map((c) =>
         h(
           "button",
@@ -133,10 +148,10 @@ async function refreshConversations(list, detail) {
             { class: "row" },
             h("strong", { text: c.label }),
             c.awaitingAgent
-              ? h("span", { class: "pill waiting", text: "Sin responder" })
+              ? h("span", { class: "pill waiting", text: t("pillWaiting") })
               : c.status === "human"
-                ? h("span", { class: "pill human", text: "Persona" })
-                : h("span", { class: "pill", text: "Bot" }),
+                ? h("span", { class: "pill human", text: t("pillHuman") })
+                : h("span", { class: "pill", text: t("pillBot") }),
           ),
           h("span", { class: "preview", text: c.lastText ?? "" }),
         ),
@@ -154,14 +169,14 @@ async function refreshConversations(list, detail) {
 
 async function renderDetail(detail) {
   if (state.selectedId === null) {
-    detail.replaceChildren(h("p", { class: "muted", text: "Selecciona una conversación." }));
+    detail.replaceChildren(h("p", { class: "muted", text: t("selectConversation") }));
     return;
   }
   const { conversation, messages } = await api(`/api/admin/conversations/${state.selectedId}`);
   const keepDraft = detail.querySelector("input")?.value ?? "";
 
   const log = h("ol", { class: "messages" }, messages.map(messageBubble));
-  const input = h("input", { type: "text", maxlength: "1000", "aria-label": "Respuesta", placeholder: "Escribe una respuesta", value: keepDraft });
+  const input = h("input", { type: "text", maxlength: "1000", "aria-label": t("replyLabel"), placeholder: t("replyPlaceholder"), value: keepDraft });
   const error = h("p", { class: "error", hidden: true });
   const toggleStatus = conversation.status === "human" ? "bot" : "human";
 
@@ -178,13 +193,13 @@ async function renderDetail(detail) {
           await renderDetail(detail);
         } catch (err) {
           if (err instanceof AuthError) return logout(err.message);
-          error.textContent = "No se pudo enviar la respuesta.";
+          error.textContent = t("replyFailed");
           error.hidden = false;
         }
       },
     },
     input,
-    h("button", { class: "btn", type: "submit", text: "Enviar" }),
+    h("button", { class: "btn", type: "submit", text: t("send") }),
   );
 
   detail.replaceChildren(
@@ -192,11 +207,11 @@ async function renderDetail(detail) {
       "div",
       { class: "detail-head" },
       h("strong", { text: conversation.label }),
-      conversation.handoffReason ? h("span", { class: "pill human", text: HANDOFF_LABELS[conversation.handoffReason] ?? conversation.handoffReason }) : null,
+      conversation.handoffReason ? h("span", { class: "pill human", text: handoffLabel(conversation.handoffReason) }) : null,
       h("button", {
         class: "btn secondary",
         type: "button",
-        text: toggleStatus === "bot" ? "Devolver al bot" : "Tomar la conversación",
+        text: t(toggleStatus === "bot" ? "returnToBot" : "takeOver"),
         onclick: async () => {
           await api(`/api/admin/conversations/${conversation.id}/status`, { method: "POST", body: JSON.stringify({ status: toggleStatus }) });
           await renderDetail(detail);
@@ -212,14 +227,14 @@ async function renderDetail(detail) {
 
 function messageBubble(m) {
   const incoming = m.role === "user";
-  const label = m.role === "bot" ? "Bot" : m.role === "agent" ? "Equipo" : null;
+  const label = m.role === "bot" ? t("roleBot") : m.role === "agent" ? t("staff") : null;
   return h(
     "li",
     { class: `bubble ${incoming ? "in" : "out"}` },
     label ? h("span", { class: "agent-label", text: label }) : null,
     h("span", { class: "text", text: m.text }),
-    m.faqs.length > 0 ? h("span", { class: "meta", text: `FAQ: ${m.faqs.map((f) => f.question).join(" · ")}` }) : null,
-    h("span", { class: "meta", text: formatTime(m.createdAt) }),
+    m.faqs.length > 0 ? h("span", { class: "meta", text: t("faqPrefix", { questions: m.faqs.map(faqQuestion).join(" · ") }) }) : null,
+    h("span", { class: "meta", text: formatTime(m.createdAt, locale()) }),
   );
 }
 
@@ -232,7 +247,7 @@ async function renderFaqs(main) {
   const table = h(
     "table",
     { class: "faq-table" },
-    h("thead", {}, h("tr", {}, h("th", { text: "Pregunta" }), h("th", { text: "Respuesta" }), h("th", { text: "" }))),
+    h("thead", {}, h("tr", {}, h("th", { text: t("colQuestion") }), h("th", { text: t("colQuestionEn") }), h("th", { text: t("colAnswer") }), h("th", { text: "" }))),
     h(
       "tbody",
       {},
@@ -241,6 +256,7 @@ async function renderFaqs(main) {
           "tr",
           {},
           h("td", { text: faq.question }),
+          h("td", { text: faq.questionEn ?? "" }),
           h("td", { text: faq.answer }),
           h(
             "td",
@@ -248,7 +264,7 @@ async function renderFaqs(main) {
             h("button", {
               class: "btn secondary",
               type: "button",
-              text: "Editar",
+              text: t("edit"),
               onclick: () => {
                 state.editingFaq = faq;
                 renderApp();
@@ -265,6 +281,7 @@ async function renderFaqs(main) {
 
 function faqForm(editing) {
   const question = h("input", { id: "faq-q", maxlength: "200", required: true, value: editing?.question ?? "" });
+  const questionEn = h("input", { id: "faq-qen", maxlength: "200", value: editing?.questionEn ?? "" });
   const answer = h("textarea", { id: "faq-a", maxlength: "1000", rows: "6", required: true }, editing?.answer ?? "");
   const tags = h("input", { id: "faq-t", maxlength: "200", value: editing?.tags ?? "" });
   const error = h("p", { class: "error", hidden: true });
@@ -279,7 +296,7 @@ function faqForm(editing) {
       class: "admin-form",
       onsubmit: async (event) => {
         event.preventDefault();
-        const body = JSON.stringify({ question: question.value, answer: answer.value, tags: tags.value });
+        const body = JSON.stringify({ question: question.value, questionEn: questionEn.value, answer: answer.value, tags: tags.value });
         try {
           await api(editing ? `/api/admin/faqs/${editing.id}` : "/api/admin/faqs", { method: editing ? "PUT" : "POST", body });
           done();
@@ -290,26 +307,28 @@ function faqForm(editing) {
         }
       },
     },
-    h("h2", { text: editing ? "Editar entrada" : "Nueva entrada" }),
-    h("label", { for: "faq-q", text: "Pregunta" }),
+    h("h2", { text: t(editing ? "editEntry" : "newEntry") }),
+    h("label", { for: "faq-q", text: t("colQuestion") }),
     question,
-    h("label", { for: "faq-a", text: "Respuesta" }),
+    h("label", { for: "faq-qen", text: t("labelQuestionEn") }),
+    questionEn,
+    h("label", { for: "faq-a", text: t("colAnswer") }),
     answer,
-    h("label", { for: "faq-t", text: "Etiquetas (separadas por comas)" }),
+    h("label", { for: "faq-t", text: t("labelTags") }),
     tags,
     error,
     h(
       "div",
       { class: "actions" },
-      h("button", { class: "btn", type: "submit", text: "Guardar" }),
-      editing ? h("button", { class: "btn secondary", type: "button", text: "Cancelar", onclick: done }) : null,
+      h("button", { class: "btn", type: "submit", text: t("save") }),
+      editing ? h("button", { class: "btn secondary", type: "button", text: t("cancel"), onclick: done }) : null,
       editing
         ? h("button", {
             class: "btn danger",
             type: "button",
-            text: "Eliminar",
+            text: t("remove"),
             onclick: async () => {
-              if (!confirm("¿Eliminar esta entrada?")) return;
+              if (!confirm(t("confirmDelete"))) return;
               await api(`/api/admin/faqs/${editing.id}`, { method: "DELETE" });
               done();
             },

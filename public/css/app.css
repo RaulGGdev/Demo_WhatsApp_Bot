@@ -109,3 +109,12 @@ body { background: #d1d7db; }
   .conv-list { width: auto; max-height: 40%; }
   .faq-view { grid-template-columns: 1fr; }
 }
+
+/* ES | EN switch: white on the green bars, green on the white login card. */
+.lang-toggle { display: inline-flex; border: 1px solid rgba(255, 255, 255, 0.6); border-radius: 16px; overflow: hidden; flex: none; }
+.lang-toggle button { background: transparent; color: #fff; border: 0; padding: 5px 9px; font: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+.lang-toggle button[aria-pressed="true"] { background: rgba(255, 255, 255, 0.25); }
+.admin-login .lang-toggle { align-self: flex-start; border-color: #b5bec4; }
+.admin-login .lang-toggle button { color: var(--ink); }
+.admin-login .lang-toggle button[aria-pressed="true"] { background: #e4e8eb; }
+.chat-header .lang-toggle button { padding: 5px 8px; }

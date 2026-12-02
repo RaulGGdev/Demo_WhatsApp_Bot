@@ -2,6 +2,7 @@ import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { getCookie, setCookie } from "hono/cookie";
 import { z } from "zod";
+import { DEFAULT_LANG, langSchema, parseLang, texts, type Lang } from "../i18n.js";
 import { MAX_TEXT_LENGTH, MAX_USER_MESSAGES_PER_WEB_CONVERSATION, type AppContext } from "../config.js";
 import type { Conversation } from "../repo/index.js";
 import { clientIp, randomHex, sha256Hex, withinRateLimit } from "../security.js";
@@ -13,7 +14,14 @@ const SESSION_MAX_AGE_SECONDS = 7 * 24 * 3600;
 const SESSION_ID_PATTERN = /^[0-9a-f]{64}$/;
 const POLL_BATCH = 100;
 
-const messageBody = z.object({ text: z.string().trim().min(1).max(MAX_TEXT_LENGTH) });
+const messageBody = z.object({
+  text: z.string().trim().min(1).max(MAX_TEXT_LENGTH),
+  /** UI language: picks the language of the fixed texts (handoff notice, fallback, errors). */
+  lang: langSchema.default(DEFAULT_LANG),
+});
+
+/** Language for responses to requests without a body: the optional `lang` query parameter, Spanish by default. */
+const queryLang = (c: Context<AppContext>): Lang => parseLang(c.req.query("lang"));
 
 export function chatRoutes() {
   const app = new Hono<AppContext>();
@@ -28,7 +36,7 @@ export function chatRoutes() {
   }
 
   app.post("/session", async (c) => {
-    if (!(await withinRateLimit(c, `chat:${clientIp(c)}`))) return tooManyRequests(c);
+    if (!(await withinRateLimit(c, `chat:${clientIp(c)}`))) return tooManyRequests(c, queryLang(c));
     const { repo } = c.var.services;
 
     let conversation = await conversationFromCookie(c);
@@ -48,21 +56,29 @@ export function chatRoutes() {
   });
 
   app.post("/messages", async (c) => {
-    if (!(await withinRateLimit(c, `chat:${clientIp(c)}`))) return tooManyRequests(c);
+    const raw: unknown = await c.req.json().catch(() => null);
+    const body = messageBody.safeParse(raw);
+    // The language of an error comes from the body when it is valid, otherwise from the query string.
+    const errorLang = body.success ? body.data.lang : parseLang(isRecord(raw) ? raw.lang : c.req.query("lang"));
+    const t = texts(errorLang);
+
+    if (!(await withinRateLimit(c, `chat:${clientIp(c)}`))) return tooManyRequests(c, errorLang);
     const { repo, engine } = c.var.services;
 
     const conversation = await conversationFromCookie(c);
-    if (!conversation) return c.json({ error: "no_session", message: "Sesión no iniciada. Recarga la página." }, 401);
+    if (!conversation) return c.json({ error: "no_session", message: t.noSession }, 401);
 
-    const body = messageBody.safeParse(await c.req.json().catch(() => null));
     if (!body.success) {
-      return c.json({ error: "invalid_text", message: `Escribe un mensaje de 1 a ${MAX_TEXT_LENGTH} caracteres.` }, 400);
+      const langIssue = body.error.issues.some((i) => i.path[0] === "lang");
+      return langIssue
+        ? c.json({ error: "invalid_lang", message: t.invalidLang }, 400)
+        : c.json({ error: "invalid_text", message: t.invalidText(MAX_TEXT_LENGTH) }, 400);
     }
     if (conversation.userMessageCount >= MAX_USER_MESSAGES_PER_WEB_CONVERSATION) {
-      return c.json({ error: "conversation_limit", message: "Has alcanzado el límite de mensajes de esta demo." }, 429);
+      return c.json({ error: "conversation_limit", message: t.conversationLimit }, 429);
     }
 
-    const turn = await processUserMessage({ repo, engine }, conversation, body.data.text);
+    const turn = await processUserMessage({ repo, engine }, conversation, body.data.text, body.data.lang);
     const views = await toMessageViews(repo, turn.botMessage ? [turn.userMessage, turn.botMessage] : [turn.userMessage]);
     return c.json({ status: turn.status, userMessage: views[0], botMessage: views[1] ?? null });
   });
@@ -70,10 +86,10 @@ export function chatRoutes() {
   app.get("/messages", async (c) => {
     const { repo } = c.var.services;
     const conversation = await conversationFromCookie(c);
-    if (!conversation) return c.json({ error: "no_session", message: "Sesión no iniciada. Recarga la página." }, 401);
+    if (!conversation) return c.json({ error: "no_session", message: texts(queryLang(c)).noSession }, 401);
 
     const after = z.coerce.number().int().min(0).safeParse(c.req.query("after") ?? "0");
-    if (!after.success) return c.json({ error: "invalid_after", message: "Parámetro after no válido." }, 400);
+    if (!after.success) return c.json({ error: "invalid_after", message: texts(queryLang(c)).invalidAfter }, 400);
 
     const messages = await repo.messages.after(conversation.id, after.data, POLL_BATCH);
     // Re-read the status: an agent may have changed it since the session was opened.
@@ -84,6 +100,10 @@ export function chatRoutes() {
   return app;
 }
 
-function tooManyRequests(c: Context<AppContext>) {
-  return c.json({ error: "rate_limited", message: "Demasiados mensajes seguidos. Espera un momento." }, 429);
+function tooManyRequests(c: Context<AppContext>, lang: Lang) {
+  return c.json({ error: "rate_limited", message: texts(lang).rateLimited }, 429);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
 }
