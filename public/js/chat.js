@@ -11,7 +11,9 @@ const els = {
   send: document.getElementById("send"),
   typing: document.getElementById("typing"),
   notice: document.getElementById("notice"),
-  humanNote: document.getElementById("human-note"),
+  presence: document.getElementById("presence"),
+  backdrop: document.getElementById("backdrop"),
+  closePanel: document.getElementById("close-panel"),
   suggestions: document.getElementById("suggestions"),
   panel: document.getElementById("panel"),
   toggle: document.getElementById("toggle-panel"),
@@ -23,6 +25,7 @@ const seen = new Set();
 let lastId = 0;
 let status = "bot";
 let busy = false;
+let lastUserText = "";
 
 async function api(path, options = {}) {
   const res = await fetch(path, {
@@ -42,7 +45,7 @@ function showNotice(text) {
 
 function setStatus(next) {
   status = next;
-  els.humanNote.hidden = next !== "human";
+  els.presence.textContent = next === "human" ? "te atiende una persona" : "en línea";
 }
 
 function addMessage(view) {
@@ -61,27 +64,40 @@ function addMessage(view) {
       meta,
     ),
   );
+  if (view.role === "bot" && view.handoffReason) {
+    els.messages.append(h("li", { class: "system-bubble", text: "Conversación pasada a una persona del equipo" }));
+  }
   els.messages.scrollTop = els.messages.scrollHeight;
-  if (!outgoing) addTrace(view);
+  if (outgoing) lastUserText = view.text;
+  else addTrace(view, lastUserText);
 }
 
-function addTrace(view) {
-  els.traceEmpty.hidden = true;
-  const details = [];
-  if (view.role === "agent") {
-    details.push(h("p", { text: "Respondió una persona del equipo." }));
-  } else {
-    details.push(
-      view.faqs.length > 0
-        ? h("ul", {}, view.faqs.map((faq) => h("li", { text: faq.question })))
-        : h("p", { class: "muted", text: "No usó ninguna entrada de la FAQ." }),
-    );
-    if (view.handoffReason) {
-      const reason = HANDOFF_LABELS[view.handoffReason] ?? view.handoffReason;
-      details.push(h("p", { class: "badge", text: `Escaló a una persona: ${reason}` }));
-    }
+function truncate(text, max = 70) {
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+}
+
+function traceBadge(view) {
+  if (view.role === "agent") return h("span", { class: "badge neutral", text: "Respondió una persona" });
+  if (view.handoffReason) {
+    const reason = HANDOFF_LABELS[view.handoffReason] ?? view.handoffReason;
+    return h("span", { class: "badge amber", text: `Pasado a una persona: ${reason}` });
   }
-  els.trace.append(h("li", {}, h("strong", { text: `Respuesta de las ${formatTime(view.createdAt)}` }), ...details));
+  if (view.faqs.length > 0) return h("span", { class: "badge green", text: "Respondido con la FAQ" });
+  return h("span", { class: "badge neutral", text: "Respondido sin usar la FAQ" });
+}
+
+// One card per reply, newest first.
+function addTrace(view, question) {
+  els.traceEmpty.hidden = true;
+  els.trace.prepend(
+    h(
+      "li",
+      { class: "trace-card" },
+      question ? h("p", { class: "trace-question", text: `«${truncate(question)}»` }) : null,
+      traceBadge(view),
+      view.faqs.length > 0 ? h("ul", { class: "faq-chips" }, view.faqs.map((faq) => h("li", { text: faq.question }))) : null,
+    ),
+  );
 }
 
 function setBusy(value) {
@@ -142,11 +158,20 @@ els.composer.addEventListener("submit", (event) => {
   event.preventDefault();
   sendText(els.input.value);
 });
-els.toggle.addEventListener("click", () => {
-  const open = els.panel.hidden;
-  els.panel.hidden = !open;
+// Below 1024px the panel is a bottom sheet; from 1024px it is a permanent side column (see CSS).
+function setPanel(open) {
+  els.panel.classList.toggle("open", open);
+  els.backdrop.hidden = !open;
   els.toggle.setAttribute("aria-expanded", String(open));
-  document.body.classList.toggle("panel-open", open);
+  if (open) els.closePanel.focus();
+  else els.toggle.focus();
+}
+
+els.toggle.addEventListener("click", () => setPanel(!els.panel.classList.contains("open")));
+els.closePanel.addEventListener("click", () => setPanel(false));
+els.backdrop.addEventListener("click", () => setPanel(false));
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && els.panel.classList.contains("open")) setPanel(false);
 });
 
 start();

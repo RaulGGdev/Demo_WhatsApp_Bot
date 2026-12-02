@@ -33,4 +33,18 @@ describe("static front-end", () => {
       expect(html, page).not.toMatch(/\sstyle=/);
     }
   });
+
+  it("links an SVG favicon from both pages and ships it", () => {
+    expect(read("favicon.svg")).toContain("<svg");
+    for (const page of ["index.html", "admin.html"]) {
+      expect(read(page), page).toContain('<link rel="icon" type="image/svg+xml" href="/favicon.svg" />');
+    }
+  });
+
+  it("gives the how-it-works panel an accessible close button and the handoff hint", () => {
+    const html = read("index.html");
+    expect(html).toMatch(/<button id="close-panel"[^>]*aria-label="Cerrar"/);
+    expect(html).toContain("Prueba también: una queja, una alergia o pedir hablar con alguien.");
+    expect(read("js/chat.js")).toContain("Escape");
+  });
 });

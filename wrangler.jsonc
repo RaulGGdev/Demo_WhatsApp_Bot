@@ -21,8 +21,8 @@
     {
       "binding": "DB",
       "database_name": "whatsapp-faq-bot",
-      // Placeholder. Replace it with the id printed by: npx wrangler d1 create whatsapp-faq-bot
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      // Demo deployment id. For your own account replace it with the id printed by: npx wrangler d1 create whatsapp-faq-bot
+      "database_id": "53530b85-4a39-4250-bce7-fd75d7b14f6a",
       "migrations_dir": "migrations"
     }
   ],

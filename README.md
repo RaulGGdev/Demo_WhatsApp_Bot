@@ -6,6 +6,8 @@ It runs on **Cloudflare Workers** (Workers AI, D1, static assets) in a single Wo
 
 All data is fictional: "Café La Brújula", its address (Calle del Ejemplo 12), prices, opening hours and policies do not exist. The user-facing text (chat, admin panel, bot answers, sample FAQ) is in Spanish; code, comments and this README are in English.
 
+**Live demo:** https://whatsapp-faq-bot.raulggdev.workers.dev (web chat; the operator panel at `/admin` needs the admin token).
+
 Author: Raul Garcia Grifoll. MIT license.
 
 ## Architecture

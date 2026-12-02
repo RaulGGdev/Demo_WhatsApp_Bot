@@ -21,9 +21,9 @@ export function formatTime(iso) {
 }
 
 export const HANDOFF_LABELS = {
-  no_answer: "la pregunta no estaba en la FAQ",
-  complaint: "queja del cliente",
-  reservation: "solicitud de reserva",
-  user_request: "el cliente pidió hablar con una persona",
-  sensitive: "tema sensible (alergias, urgencia)",
+  no_answer: "sin respuesta en la FAQ",
+  complaint: "queja",
+  reservation: "reserva",
+  user_request: "pide hablar con alguien",
+  sensitive: "tema delicado (alergias)",
 };
