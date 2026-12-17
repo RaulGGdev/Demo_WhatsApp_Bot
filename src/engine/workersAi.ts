@@ -1,5 +1,6 @@
 import { logError } from "../log.js";
-import { fallbackDecision, parseDecision } from "./decision.js";
+import { DEFAULT_LANG } from "../i18n.js";
+import { fallbackDecision, parseDecision, quotaExceededDecision } from "./decision.js";
 import { buildMessages, RESPONSE_JSON_SCHEMA } from "./prompt.js";
 import type { AnswerEngine, AnswerInput, BotDecision } from "./types.js";
 
@@ -28,10 +29,19 @@ export class WorkersAiEngine implements AnswerEngine {
       console.error(JSON.stringify({ level: "error", event: "invalid_model_output" }));
       return fallbackDecision(input.lang);
     } catch (err) {
+      if (isQuotaError(err)) {
+        logError("workers_ai_quota_exceeded", err);
+        return quotaExceededDecision(input.lang ?? DEFAULT_LANG);
+      }
       logError("workers_ai_failed", err);
       return fallbackDecision(input.lang);
     }
   }
+}
+
+/** Workers AI signals an exhausted daily free allocation with error code 4006. */
+function isQuotaError(err: unknown): boolean {
+  return err instanceof Error && /4006|daily free allocation|neurons/i.test(err.message);
 }
 
 /** Workers AI returns `{ response }`, where `response` is an object in JSON mode and text otherwise. */

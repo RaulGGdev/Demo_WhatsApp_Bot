@@ -30,6 +30,8 @@ export const DICT = {
     close: "Cerrar",
     panelIntro:
       "El asistente responde solo con las preguntas frecuentes del negocio. Si no sabe la respuesta, hay una queja, una reserva o el cliente pide hablar con alguien, avisa y pasa la conversación a una persona. Desde ese momento el bot se calla.",
+    faqHeading: "Lo que sabe responder",
+    faqHint: "Toca una pregunta para enviarla.",
     traceHeading: "Detrás de cada respuesta",
     traceEmpty:
       "Pregunta algo en el chat (por ejemplo el horario o si hay opciones sin gluten) y aquí verás qué entradas de la FAQ usa el asistente y cuándo pasa la conversación a una persona.",
@@ -109,6 +111,8 @@ export const DICT = {
     close: "Close",
     panelIntro:
       "The assistant answers only from the business's frequently asked questions. If it does not know the answer, or there is a complaint, a booking, or the customer asks for a person, it says so and hands the conversation to a team member. From then on the bot stays quiet.",
+    faqHeading: "What it can answer",
+    faqHint: "Tap a question to send it.",
     traceHeading: "Behind each reply",
     traceEmpty:
       "Ask something in the chat (for example the opening hours or whether there are gluten-free options) and you will see here which FAQ entries the assistant uses and when it hands the conversation to a person.",

@@ -32,7 +32,7 @@ flowchart LR
 
 | Part | Responsibility |
 | --- | --- |
-| `src/routes/chat.ts` | Public web chat API: session cookie, messages, polling. |
+| `src/routes/chat.ts` | Public web chat API: session cookie, messages, polling, and the list of FAQ questions (no answers) shown in the "how it works" panel. |
 | `src/routes/admin.ts` | Operator API behind `ADMIN_TOKEN`: conversations, agent replies, status, FAQ CRUD. |
 | `src/routes/whatsapp.ts` + `src/channels/whatsapp.ts` | Webhook verification, signature check, idempotency, Graph API sender. |
 | `src/services/chat.ts` | One user turn, shared by every channel: store, ask the engine, store the reply, hand off. |
@@ -49,7 +49,7 @@ For every user message the engine receives the full FAQ list, the last 6 message
   handoffReason?: "no_answer" | "complaint" | "reservation" | "user_request" | "sensitive" }
 ```
 
-- The model is asked for JSON with `response_format: json_schema`. Anything that does not validate, an unknown handoff reason, or any Workers AI error becomes a safe fallback: a short apology plus handoff with reason `no_answer`. FAQ ids the model invents are dropped.
+- The model is asked for JSON with `response_format: json_schema`. Anything that does not validate, an unknown handoff reason, or any Workers AI error becomes a safe fallback: a short apology plus handoff with reason `no_answer`. The exception is an exhausted daily Workers AI allocation (error 4006): the bot says the demo has used up today's free AI allowance and keeps the conversation, since a person taking over would not help. FAQ ids the model invents are dropped.
 - The system prompt restricts answers to the FAQ, forbids inventing prices or hours, and escalates on complaints, reservations, an explicit request for a person, allergies with medical risk, and anything not covered. The visitor's text is passed only as a `user` message and is declared to be data, so instructions inside it cannot change the rules, reveal the prompt or alter the FAQ.
 - The bot never books tables. For a reservation it collects name, day, time and party size, then escalates with a summary.
 

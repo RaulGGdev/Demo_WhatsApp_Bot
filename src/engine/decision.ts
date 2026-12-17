@@ -7,6 +7,11 @@ export function fallbackDecision(lang: Lang = DEFAULT_LANG): BotDecision {
   return { reply: texts(lang).fallbackReply, faqIds: [], handoff: true, handoffReason: "no_answer", language: lang };
 }
 
+/** Used when the AI provider reports that its daily free allocation is exhausted: nobody needs to take over. */
+export function quotaExceededDecision(lang: Lang = DEFAULT_LANG): BotDecision {
+  return { reply: texts(lang).aiQuotaReply, faqIds: [], handoff: false, language: lang };
+}
+
 const rawDecisionSchema = z.object({
   reply: z.string().trim().min(1).max(1000),
   faq_ids: z.array(z.int()).max(10).default([]),

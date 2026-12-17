@@ -17,6 +17,8 @@ interface ServerTexts {
   handoffNotice: string;
   /** Used on provider errors and on output that does not match the contract. */
   fallbackReply: string;
+  /** Shown when Workers AI has used up its daily free allocation; the conversation stays with the bot. */
+  aiQuotaReply: string;
   unsupportedMedia: string;
   noSession: string;
   invalidText: (max: number) => string;
@@ -30,6 +32,7 @@ const TEXTS: Record<Lang, ServerTexts> = {
   es: {
     handoffNotice: "Te paso con una persona del equipo: te contestará por aquí en cuanto pueda.",
     fallbackReply: "Ahora mismo no puedo responderte con seguridad.",
+    aiQuotaReply: "La demo ha agotado por hoy su cupo gratuito de IA. Vuelve a probarla mañana.",
     unsupportedMedia: "Por ahora solo puedo leer mensajes de texto. ¿Puedes escribirme tu consulta?",
     noSession: "Sesión no iniciada. Recarga la página.",
     invalidText: (max) => `Escribe un mensaje de 1 a ${max} caracteres.`,
@@ -41,6 +44,7 @@ const TEXTS: Record<Lang, ServerTexts> = {
   en: {
     handoffNotice: "I'm passing you to a member of the team: they will reply here as soon as they can.",
     fallbackReply: "I can't answer that reliably right now.",
+    aiQuotaReply: "This demo has used up today's free AI allowance. Please try it again tomorrow.",
     unsupportedMedia: "For now I can only read text messages. Could you type your question?",
     noSession: "Session not started. Please reload the page.",
     invalidText: (max) => `Write a message of 1 to ${max} characters.`,

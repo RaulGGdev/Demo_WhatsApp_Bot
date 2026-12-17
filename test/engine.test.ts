@@ -117,4 +117,17 @@ describe("WorkersAiEngine", () => {
     expect(error).toHaveBeenCalledOnce();
     error.mockRestore();
   });
+
+  it.each([
+    ["es", "4006: you have used up your daily free allocation of 10,000 neurons"],
+    ["en", "AiError: daily free allocation exceeded"],
+  ] as const)("answers without handoff when the daily quota is exhausted (%s)", async (lang, message) => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const decision = await engineWith(async () => {
+      throw new Error(message);
+    }).answer({ ...input, lang });
+    expect(decision).toEqual({ reply: texts(lang).aiQuotaReply, faqIds: [], handoff: false, language: lang });
+    expect(error.mock.calls[0]?.[0]).toContain("workers_ai_quota_exceeded");
+    error.mockRestore();
+  });
 });

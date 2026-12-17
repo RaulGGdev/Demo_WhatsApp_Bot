@@ -55,6 +55,13 @@ export function chatRoutes() {
     return c.json({ status: conversation.status, messages: await toMessageViews(repo, messages) });
   });
 
+  // Public list of the questions the bot can answer (no answers, no tags), so testers know what to ask.
+  app.get("/faqs", async (c) => {
+    if (!(await withinRateLimit(c, `chat:${clientIp(c)}`))) return tooManyRequests(c, queryLang(c));
+    const faqs = await c.var.services.repo.faqs.list();
+    return c.json({ faqs: faqs.map(({ id, question, questionEn }) => ({ id, question, questionEn })) });
+  });
+
   app.post("/messages", async (c) => {
     const raw: unknown = await c.req.json().catch(() => null);
     const body = messageBody.safeParse(raw);

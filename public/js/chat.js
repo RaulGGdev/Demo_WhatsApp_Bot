@@ -18,6 +18,8 @@ const els = {
   suggestions: document.getElementById("suggestions"),
   panel: document.getElementById("panel"),
   toggle: document.getElementById("toggle-panel"),
+  faqSection: document.getElementById("faq-section"),
+  faqList: document.getElementById("faq-list"),
   trace: document.getElementById("trace"),
   traceEmpty: document.getElementById("trace-empty"),
 };
@@ -26,6 +28,7 @@ initLang();
 
 // Every message received so far, kept so the page can be redrawn when the language changes.
 const views = [];
+let faqs = [];
 const seen = new Set();
 let lastId = 0;
 let status = "bot";
@@ -66,18 +69,30 @@ function addMessage(view) {
   renderMessage(view);
 }
 
+function buildBubble(view, { pending = false } = {}) {
+  const outgoing = view.role === "user";
+  const ticks = pending ? h("span", { class: "ticks pending", text: " 🕓" }) : h("span", { class: "ticks", text: " ✓✓" });
+  const meta = h("span", { class: "meta" }, formatTime(view.createdAt, locale()), outgoing ? ticks : null);
+  return h(
+    "li",
+    { class: `bubble ${outgoing ? "out" : "in"}${pending ? " pending" : ""}` },
+    view.role === "agent" ? h("span", { class: "agent-label", text: t("staff") }) : null,
+    h("span", { class: "text", text: view.text }),
+    meta,
+  );
+}
+
+// Shows the user's message right away, before the server has confirmed it.
+function appendPendingBubble(text) {
+  const bubble = buildBubble({ role: "user", text, createdAt: new Date().toISOString() }, { pending: true });
+  els.messages.append(bubble);
+  els.messages.scrollTop = els.messages.scrollHeight;
+  return bubble;
+}
+
 function renderMessage(view) {
   const outgoing = view.role === "user";
-  const meta = h("span", { class: "meta" }, formatTime(view.createdAt, locale()), outgoing ? h("span", { class: "ticks", text: " ✓✓" }) : null);
-  els.messages.append(
-    h(
-      "li",
-      { class: `bubble ${outgoing ? "out" : "in"}` },
-      view.role === "agent" ? h("span", { class: "agent-label", text: t("staff") }) : null,
-      h("span", { class: "text", text: view.text }),
-      meta,
-    ),
-  );
+  els.messages.append(buildBubble(view));
   if (view.role === "bot" && view.handoffReason) {
     els.messages.append(h("li", { class: "system-bubble", text: t("systemHandoff") }));
   }
@@ -125,13 +140,17 @@ async function sendText(text) {
   showNotice("");
   setBusy(true);
   els.suggestions.hidden = true;
+  els.input.value = "";
+  const pending = appendPendingBubble(clean);
   try {
     const body = await api("/api/chat/messages", { method: "POST", body: JSON.stringify({ text: clean, lang: getLang() }) });
-    els.input.value = "";
+    pending.remove();
     addMessage(body.userMessage);
     if (body.botMessage) addMessage(body.botMessage);
     setStatus(body.status);
   } catch (err) {
+    pending.remove();
+    if (!els.input.value) els.input.value = clean;
     showNotice(err.message);
   } finally {
     setBusy(false);
@@ -158,9 +177,35 @@ function renderSuggestions() {
   );
 }
 
+function renderFaqList() {
+  els.faqList.replaceChildren(
+    ...faqs.map((faq) => {
+      const question = faqQuestion(faq);
+      return h("li", {}, h("button", { type: "button", class: "chip", onclick: () => askFromList(question), text: question }));
+    }),
+  );
+  els.faqSection.hidden = faqs.length === 0;
+}
+
+function askFromList(question) {
+  if (els.panel.classList.contains("open")) setPanel(false);
+  sendText(question);
+}
+
+// The list is informative only: if it cannot be loaded the section stays hidden and the chat keeps working.
+async function loadFaqs() {
+  try {
+    faqs = (await api("/api/chat/faqs")).faqs;
+    renderFaqList();
+  } catch {
+    faqs = [];
+  }
+}
+
 // Redraws everything that was built from translated text after a language switch.
 function onLanguageChange() {
   renderSuggestions();
+  renderFaqList();
   setStatus(status);
   els.messages.replaceChildren();
   els.trace.replaceChildren();
@@ -173,6 +218,7 @@ function onLanguageChange() {
 async function start() {
   renderSuggestions();
   document.getElementById("lang-slot").replaceWith(createLangToggle(onLanguageChange));
+  loadFaqs();
   try {
     const session = await api("/api/chat/session", { method: "POST" });
     session.messages.forEach(addMessage);

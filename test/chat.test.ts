@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { quotaExceededDecision } from "../src/engine/decision.js";
 import type { BotDecision } from "../src/engine/types.js";
 import { texts } from "../src/i18n.js";
 import { createHarness, jsonPost, openSession, type Harness } from "./helpers.js";
@@ -185,6 +186,33 @@ describe("web chat messages", () => {
     expect((await send(h, `sid=${"a".repeat(64)}`, "hola")).status).toBe(401);
     expect((await send(h, "sid=not-hex", "hola")).status).toBe(401);
     expect((await h.request("/api/chat/messages")).status).toBe(401);
+  });
+});
+
+describe("web chat faq list", () => {
+  it("lists the questions without answers or tags and needs no session", async () => {
+    const h = createHarness();
+    const res = await h.request("/api/chat/faqs");
+    const body = (await res.json()) as { faqs: Record<string, unknown>[] };
+    expect(res.status).toBe(200);
+    expect(body.faqs.length).toBeGreaterThan(0);
+    for (const faq of body.faqs) expect(Object.keys(faq).sort()).toEqual(["id", "question", "questionEn"]);
+  });
+
+  it("is rate limited", async () => {
+    const h = createHarness({ allowRequests: () => false });
+    expect((await h.request("/api/chat/faqs")).status).toBe(429);
+  });
+});
+
+describe("web chat quota exhaustion", () => {
+  it("keeps the conversation with the bot when the engine reports the quota decision", async () => {
+    const h = createHarness();
+    const cookie = await openSession(h);
+    h.engine.enqueue(quotaExceededDecision("es"));
+    const body = (await (await send(h, cookie, "hola")).json()) as { status: string; botMessage: { text: string } };
+    expect(body.status).toBe("bot");
+    expect(body.botMessage.text).toBe(texts("es").aiQuotaReply);
   });
 });
 

@@ -37,6 +37,8 @@ body { background: #d1d7db; }
 .agent-label { font-size: 0.75rem; font-weight: 600; color: var(--green); }
 .meta { align-self: flex-end; font-size: 0.7rem; color: var(--muted); }
 .ticks { color: var(--blue); }
+.ticks.pending { color: var(--muted); }
+.bubble.pending { opacity: 0.75; }
 .typing, .notice { margin: 0; padding: 4px 14px; font-size: 0.85rem; color: var(--muted); }
 .notice { color: #8a1c1c; background: #fde8e8; }
 .suggestions { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 12px; }
@@ -58,6 +60,8 @@ body { background: #d1d7db; }
 .badge.green { background: #d9f2e3; color: #0b5a2c; }
 .badge.amber { background: #ffe9b8; color: #6b4600; }
 .badge.neutral { background: #e4e8eb; color: #3b4a54; }
+.faq-list { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.faq-list .chip { text-align: left; }
 .faq-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; }
 .faq-chips li { padding: 2px 8px; border-radius: 10px; background: #e8f5f2; color: var(--green-dark); font-size: 0.78rem; }
 
