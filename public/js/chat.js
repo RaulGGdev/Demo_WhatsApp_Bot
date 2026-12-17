@@ -21,6 +21,7 @@ const els = {
   faqSection: document.getElementById("faq-section"),
   faqList: document.getElementById("faq-list"),
   trace: document.getElementById("trace"),
+  clearTrace: document.getElementById("clear-trace"),
   traceEmpty: document.getElementById("trace-empty"),
 };
 
@@ -31,6 +32,8 @@ const views = [];
 let faqs = [];
 const seen = new Set();
 let lastId = 0;
+// Replies up to this message id were cleared from the trace panel and stay hidden after a redraw.
+let traceClearedUpToId = 0;
 let status = "bot";
 let busy = false;
 let lastUserText = "";
@@ -98,7 +101,7 @@ function renderMessage(view) {
   }
   els.messages.scrollTop = els.messages.scrollHeight;
   if (outgoing) lastUserText = view.text;
-  else addTrace(view, lastUserText);
+  else if (view.id > traceClearedUpToId) addTrace(view, lastUserText);
 }
 
 function truncate(text, max = 70) {
@@ -114,9 +117,20 @@ function traceBadge(view) {
   return h("span", { class: "badge neutral", text: t("badgeNoFaq") });
 }
 
+function syncTraceControls() {
+  const empty = els.trace.children.length === 0;
+  els.traceEmpty.hidden = !empty;
+  els.clearTrace.disabled = empty;
+}
+
+function clearTrace() {
+  traceClearedUpToId = lastId;
+  els.trace.replaceChildren();
+  syncTraceControls();
+}
+
 // One card per reply, newest first.
 function addTrace(view, question) {
-  els.traceEmpty.hidden = true;
   els.trace.prepend(
     h(
       "li",
@@ -126,6 +140,7 @@ function addTrace(view, question) {
       view.faqs.length > 0 ? h("ul", { class: "faq-chips" }, view.faqs.map((faq) => h("li", { text: faqQuestion(faq) }))) : null,
     ),
   );
+  syncTraceControls();
 }
 
 function setBusy(value) {
@@ -209,9 +224,9 @@ function onLanguageChange() {
   setStatus(status);
   els.messages.replaceChildren();
   els.trace.replaceChildren();
-  els.traceEmpty.hidden = false;
   lastUserText = "";
   views.forEach(renderMessage);
+  syncTraceControls();
   showNotice("");
 }
 
@@ -243,6 +258,7 @@ function setPanel(open) {
   else els.toggle.focus();
 }
 
+els.clearTrace.addEventListener("click", clearTrace);
 els.toggle.addEventListener("click", () => setPanel(!els.panel.classList.contains("open")));
 els.closePanel.addEventListener("click", () => setPanel(false));
 els.backdrop.addEventListener("click", () => setPanel(false));

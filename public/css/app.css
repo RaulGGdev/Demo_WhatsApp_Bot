@@ -60,6 +60,11 @@ body { background: #d1d7db; }
 .badge.green { background: #d9f2e3; color: #0b5a2c; }
 .badge.amber { background: #ffe9b8; color: #6b4600; }
 .badge.neutral { background: #e4e8eb; color: #3b4a54; }
+.section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; }
+.icon-btn:hover:not(:disabled) { color: #1f2c34; background: #e4e8eb; }
+.icon-btn:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.icon-btn:disabled { opacity: 0.4; cursor: default; }
 .faq-list { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .faq-list .chip { text-align: left; }
 .faq-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; }

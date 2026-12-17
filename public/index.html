@@ -51,7 +51,14 @@
           <p class="muted" data-i18n="faqHint">Toca una pregunta para enviarla.</p>
           <ul id="faq-list" class="faq-list"></ul>
         </section>
-        <h3 data-i18n="traceHeading">Detrás de cada respuesta</h3>
+        <div class="section-head">
+          <h3 data-i18n="traceHeading">Detrás de cada respuesta</h3>
+          <button id="clear-trace" class="icon-btn" type="button" aria-label="Borrar historial de respuestas" title="Borrar historial de respuestas" data-i18n-aria-label="clearTrace" data-i18n-title="clearTrace" disabled>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 10v6M14 10v6" />
+            </svg>
+          </button>
+        </div>
         <p id="trace-empty" class="muted" data-i18n="traceEmpty">
           Pregunta algo en el chat (por ejemplo el horario o si hay opciones sin gluten) y aquí verás qué entradas de la FAQ usa el
           asistente y cuándo pasa la conversación a una persona.

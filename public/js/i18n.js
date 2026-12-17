@@ -50,6 +50,7 @@ function applyStatic() {
   const attributes = [
     ["data-i18n-placeholder", "placeholder"],
     ["data-i18n-aria-label", "aria-label"],
+    ["data-i18n-title", "title"],
     ["data-i18n-content", "content"],
   ];
   for (const [marker, attribute] of attributes) {

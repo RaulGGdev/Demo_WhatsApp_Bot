@@ -30,6 +30,7 @@ export const DICT = {
     close: "Cerrar",
     panelIntro:
       "El asistente responde solo con las preguntas frecuentes del negocio. Si no sabe la respuesta, hay una queja, una reserva o el cliente pide hablar con alguien, avisa y pasa la conversación a una persona. Desde ese momento el bot se calla.",
+    clearTrace: "Borrar historial de respuestas",
     faqHeading: "Lo que sabe responder",
     faqHint: "Toca una pregunta para enviarla.",
     traceHeading: "Detrás de cada respuesta",
@@ -111,6 +112,7 @@ export const DICT = {
     close: "Close",
     panelIntro:
       "The assistant answers only from the business's frequently asked questions. If it does not know the answer, or there is a complaint, a booking, or the customer asks for a person, it says so and hands the conversation to a team member. From then on the bot stays quiet.",
+    clearTrace: "Clear response history",
     faqHeading: "What it can answer",
     faqHint: "Tap a question to send it.",
     traceHeading: "Behind each reply",
